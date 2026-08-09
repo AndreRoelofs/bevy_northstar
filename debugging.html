@@ -1,0 +1,377 @@
+<!DOCTYPE HTML>
+<html lang="en" class="sidebar-visible no-js light">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Debugging - bevy_northstar Documentation</title>
+                
+
+        <!-- Custom HTML head -->
+        
+
+        <meta content="text/html; charset=utf-8" http-equiv="Content-Type">
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff" />
+
+                <link rel="icon" href="favicon.svg">
+                        <link rel="shortcut icon" href="favicon.png">
+                <link rel="stylesheet" href="css/variables.css">
+        <link rel="stylesheet" href="css/general.css">
+        <link rel="stylesheet" href="css/chrome.css">
+                <link rel="stylesheet" href="css/print.css" media="print">
+        
+        <!-- Fonts -->
+        <link rel="stylesheet" href="FontAwesome/css/font-awesome.css">
+                <link rel="stylesheet" href="fonts/fonts.css">
+        
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="highlight.css">
+        <link rel="stylesheet" href="tomorrow-night.css">
+        <link rel="stylesheet" href="ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+        
+            </head>
+    <body>
+        <!-- Provide site root to javascript -->
+        <script type="text/javascript">
+            var path_to_root = "";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script type="text/javascript">
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script type="text/javascript">
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('no-js')
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add('js');
+        </script>
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script type="text/javascript">
+            var html = document.querySelector('html');
+            var sidebar = 'hidden';
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            }
+            html.classList.remove('sidebar-visible');
+            html.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded "><a href="introduction.html"><strong aria-hidden="true">1.</strong> Introduction</a></li><li class="chapter-item expanded affix "><li class="part-title">Usage</li><li class="chapter-item expanded "><a href="getting_started.html"><strong aria-hidden="true">2.</strong> Getting Started</a></li><li class="chapter-item expanded "><a href="grid_settings.html"><strong aria-hidden="true">3.</strong> Grid Settings</a></li><li class="chapter-item expanded "><a href="nav_data.html"><strong aria-hidden="true">4.</strong> Navigation Data</a></li><li class="chapter-item expanded "><a href="grid_updates.html"><strong aria-hidden="true">5.</strong> Grid Updates</a></li><li class="chapter-item expanded affix "><li class="part-title">Pathfinding</li><li class="chapter-item expanded "><a href="pathfinding/01_plugin.html"><strong aria-hidden="true">6.</strong> With NorthstarPlugin</a></li><li class="chapter-item expanded "><a href="pathfinding/02_modes.html"><strong aria-hidden="true">7.</strong> Modes / Algorithms</a></li><li class="chapter-item expanded "><a href="pathfinding/03_path.html"><strong aria-hidden="true">8.</strong> Path Component/Struct</a></li><li class="chapter-item expanded "><a href="pathfinding/04_manual_pathfinding.html"><strong aria-hidden="true">9.</strong> Manual Pathfinding</a></li><li class="chapter-item expanded affix "><li class="part-title">Neighborhood</li><li class="chapter-item expanded "><a href="neighborhood/01_neighborhoods.html"><strong aria-hidden="true">10.</strong> Neighborhoods</a></li><li class="chapter-item expanded "><a href="neighborhood/02_filters.html"><strong aria-hidden="true">11.</strong> Filters</a></li><li class="chapter-item expanded affix "><li class="part-title">Navigation Masks</li><li class="chapter-item expanded "><a href="navigation_masks.html"><strong aria-hidden="true">12.</strong> Navigation Masks</a></li><li class="chapter-item expanded affix "><li class="part-title">Debugging</li><li class="chapter-item expanded "><a href="debugging.html" class="active"><strong aria-hidden="true">13.</strong> Debugging</a></li><li class="chapter-item expanded affix "><li class="part-title">Migration Guides</li><li class="chapter-item expanded "><a href="migrations/001_v0.3.0.html"><strong aria-hidden="true">14.</strong> From v0.2.X to v0.3.X</a></li><li class="chapter-item expanded "><a href="migrations/002_v0.4.0.html"><strong aria-hidden="true">15.</strong> From v0.3.X to v0.4.X</a></li></ol>            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle"></div>
+        </nav>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                
+                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky bordered">
+                    <div class="left-buttons">
+                        <button id="sidebar-toggle" class="icon-button" type="button" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </button>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light (default)</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                                                <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                                            </div>
+
+                    <h1 class="menu-title">bevy_northstar Documentation</h1>
+
+                    <div class="right-buttons">
+                                                <a href="print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+                                                                        
+                    </div>
+                </div>
+
+                                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+                
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script type="text/javascript">
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="debugging-the-grid-component"><a class="header" href="#debugging-the-grid-component">Debugging the Grid component</a></h1>
+<p>The <code>NorthstarDebugPlugin</code> adds systems that can be enabled to draw gizmos to display the following:</p>
+<ul>
+<li>Chunk grid: Grid outline of where the chunks are</li>
+<li>Entrances: Calculated entrances at the boundaries of the chunks</li>
+<li>Cached internal paths: Cached paths inside the chunk between its own entrances.</li>
+<li>Cells: Each individual cell on the grid and its passable status</li>
+<li>Paths: Draws the current calculated path components</li>
+</ul>
+<p>First, add the <code>NorthstarDebugPlugin</code> to your app.</p>
+<p>Then insert the <code>DebugGrid</code> component a child of the entity that the <code>Grid</code> you want to debug is attached to. </p>
+<p>You will likely also want to add a <code>DebugOffset</code> component to the same entity as <code>DebugGrid</code> to align the gizmos with your world tilemap position. In this example we'll be using components from bevy_ecs_tilemap to assist with determining our offset.</p>
+<pre><pre class="playground"><code class="language-rust no_run">use bevy::prelude::*;
+use bevy_ecs_tilemap::prelude::*;
+use bevy_northstar::prelude::*;
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins)
+        .add_plugins(NorthstarPlugin::&lt;CardinalNeighborhood&gt;::default())
+        // Adding the NorthstarDebugPlugin
+        // You need to specify the neighborhood here as well
+        .add_plugins(NorthstarDebugPlugin::&lt;CardinalNeighborhood&gt;::default())
+        .add_systems(Startup, startup)
+        .run();
+}
+
+fn startup(mut commands: Commands, asset_server: Res&lt;AssetServer&gt;) {
+    // Query or create your bevy_ecs_tilemap TilemapAnchor
+    let anchor = TilemapAnchor::Center;
+
+    // Query or create your bevy_ecs_tilemap TilemapSize, TilemapGridSize, and TilemapTileSize. They are required for calculating the anchor offset.
+    let tilemap_size = TilemapSize { x: 64, y: 64 };
+    let tilemap_gridsize = TilemapGridSize { x: 8.0, y: 8.0 };
+    let tilemap_tilesize = TilemapTileSize { x: 8.0, y: 8.0 };
+
+    // Store our offset
+    let offset = anchor.as_offset(
+        &amp;tilemap_size,
+        &amp;tilemap_gridsize,
+        &amp;tilemap_tilesize,
+        &amp;TilemapType::Square,
+    );
+
+    // Let's pretend we loaded a tilemap asset and stored it in a handle and now we're spawning the entity for it.
+    let mut map_entity = commands.spawn(anchor);
+
+    // Call `build()` to return the component.
+    let debug_grid = DebugGridBuilder::new(64, 64)
+        .enable_chunks()
+        .enable_entrances()
+        .build();
+
+
+    // Spawn an entity with the Grid and DebugMap component as a child of the map entity.
+    let grid_entity = map_entity.with_child(
+        CardinalGrid::new(&amp;GridSettingsBuilder::new_2d(64, 64).build())
+    );
+
+    grid_entity.with_child((
+        debug_grid,
+        DebugOffset(offset)
+    ));
+}
+</code></pre></pre>
+<h1 id="debugging-in-3d"><a class="header" href="#debugging-in-3d">Debugging in 3d</a></h1>
+<p>Debug Gizmos are available for 3d voxel maps. Use <code>DebugTilemapType::Square3d</code> for the tilemap type.</p>
+<p>You can set it when you initialize and build <code>DebugGridBuilder</code> with:</p>
+<pre><pre class="playground"><code class="language-rust no_run">
+<span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>DebugGridBuilder::new(1, 1).square_3d()
+<span class="boring">}
+</span></code></pre></pre>
+<p>Using <code>enable_cells()</code> to draw cell gizmos in 3d will only draw gizmos at open cells. Even with that filter, it will greatly impact rendering performance. Only recommended if you're struggling to debug an issue.</p>
+<h1 id="debugging-paths"><a class="header" href="#debugging-paths">Debugging Paths</a></h1>
+<p>Debugging paths for an entity requires you to add a <code>DebugPath</code> component to the entity or entities of your choosing. This component allows you to selectively debug specific paths.</p>
+<p>Drawing the path gizmos also requires the <code>NorthstarDebugPlugin</code> to add the gizmo drawing system.</p>
+<pre><pre class="playground"><code class="language-rust no_run">
+<span class="boring">#![allow(unused)]
+</span>
+<span class="boring">fn main() {
+</span>commands.spawn((
+    Name::new(&quot;Player&quot;),
+    DebugPath::new(Color::srgb(1.0, 0.0, 0.0)),
+    // Attach the entity to a grid. If AgentOfGrid is already present, you don’t need to add it again.
+    AgentOfGrid(grid_entity),
+));
+<span class="boring">}
+</span></code></pre></pre>
+<p>If you would like to debug a directly created path (returned from <code>grid::pathfind()</code>) make sure you attach the returned <code>Path</code> component to your entity. If you're not using <code>NorthstarPlugin</code> you will also need to make sure the entity has an <code>AgentPos</code> component. This is the query filter used to debug paths <code>Query&lt;(&amp;DebugPath, &amp;Path, &amp;AgentOfGrid)&gt;</code>.</p>
+<p>See <a href="getting_started.html#quick-northstarplugin-pathfinding-system-usage">Getting Started</a> for more information on using <code>AgentOfGrid</code>.</p>
+<h1 id="debuggridbuilder-settings"><a class="header" href="#debuggridbuilder-settings">DebugGridBuilder Settings</a></h1>
+<h3 id="isometric"><a class="header" href="#isometric"><code>isometric()</code></a></h3>
+<p>Sets the debug gizmos to draw in isometric perspective.</p>
+<h3 id="square_3d"><a class="header" href="#square_3d"><code>square_3d()</code></a></h3>
+<p>Sets the debug gizmos to true 3d. Needed for 3d voxel games.</p>
+<h3 id="swap_yz"><a class="header" href="#swap_yz"><code>swap_yz()</code></a></h3>
+<p>Swaps the y and z axes for the debug gizmos.
+There's a disconnect between Psuedo 3d and Full 3d xyz coordinates.
+Until we have grid wrappers this is the easiest way if you need to remap the coordinates.
+Only affects <code>DebugTilemapType::Square3d</code>.</p>
+<h3 id="enable_chunks"><a class="header" href="#enable_chunks"><code>enable_chunks()</code></a></h3>
+<p>Outline the grid chunk regions.</p>
+<img src="../bevy_northstar/images/debugchunk.png" width="300"/>
+<h3 id="enable_entrances"><a class="header" href="#enable_entrances"><code>enable_entrances()</code></a></h3>
+<p>Highlights the entrances created between each chunk. Very useful for debugging HPA* issues.</p>
+<img src="../bevy_northstar/images/debugentrances.png" width="300"/>
+<h3 id="enable_cells"><a class="header" href="#enable_cells"><code>enable_cells()</code></a></h3>
+<p>Overlay over each tile whether it's passable or impassable. Useful for debugging if you're calling <code>set_nav</code> correctly for your tilemap. </p>
+<img src="../bevy_northstar/images/debugcells.png" width="300"/>
+<h3 id="enable_cached_paths"><a class="header" href="#enable_cached_paths"><code>enable_cached_paths()</code></a></h3>
+<p><code>Grid</code> precaches paths between all entrances inside each chunk. Noisy, but can help debug HPA* pathing issues.</p>
+<img src="../bevy_northstar/images/debugcachedpaths.png" width="300"/>
+<h3 id="enable_show_connections_on_hover"><a class="header" href="#enable_show_connections_on_hover"><code>enable_show_connections_on_hover()</code></a></h3>
+<p>As you can see above, viewing all the connections at once is quite noisy. Enabling show_connections_on_hover will only draw chunk entrance cached connections when the <code>DebugCursor</code> position is over the node. Very useful for debugging possible failed node connections without all of the other connections overlapping.</p>
+<img src="../bevy_northstar/images/debugonlyonhover.png" width="300"/>
+<h1 id="debugcursor-component"><a class="header" href="#debugcursor-component"><code>DebugCursor</code> Component</a></h1>
+<p>In order for the debug plugin to determine which node your cursor is hovering over, you need to manually update the <code>DebugCursor</code> component. While tedious this is required because not every game will have the same windowing and camera setups. <code>DebugCursor</code> is inserted along with <code>DebugGrid</code> so there is no need to insert it manually.</p>
+<p>Note: The DebugCursor doesn't currently work in true 3d with the Square3d debug plugin setting.</p>
+<p>For most cases you can just dump the raw world cursor position in your input systems or just add a simple system to handle it:</p>
+<pre><pre class="playground"><code class="language-rust no_run">
+<span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn update_debug_cursor(
+    window: Single&lt;&amp;Window&gt;,
+    camera: Single&lt;(&amp;Camera, &amp;GlobalTransform)&gt;,
+    debug_cursor: Single&lt;&amp;mut DebugCursor&gt;,
+) {
+    let window = window.into_inner();
+    let (camera, camera_transform) = camera.into_inner();
+    let mut debug_cursor = debug_cursor.into_inner();
+
+    if let Some(cursor_position) = window
+        .cursor_position()
+        .and_then(|cursor| camera.viewport_to_world_2d(camera_transform, cursor).ok())
+    {
+        debug_cursor.0 = Some(cursor_position);
+    } else {
+        debug_cursor.0 = None;
+    }
+}
+<span class="boring">}
+</span></code></pre></pre>
+<h1 id="25d-debugging"><a class="header" href="#25d-debugging">2.5D Debugging</a></h1>
+<p>Drawing all 3D grid debug gizmos over a 2d tilemap render would get pretty noisy so the debug drawing generally only draws information for one z depth at a time. The exception for this is that all entrance nodes will be drawn and y offsets for height will be applied.</p>
+<p>You can set the depth with an inspector or use <code>DebugGrid::set_depth(depth: u32)</code> to change the depth that is being drawn.</p>
+<p>In 2.5D maps each depth layer will generally have a Y offset applied so the tile appears higher to the player. The <code>DebugDepthYOffsets</code> component is used so the debugging systems know which offsets to apply when drawing at that z depth. <code>DebugDepthYOffsets</code> takes a <code>HashMap&lt;u32, f32&gt;</code> where the key is the z depth and the value is the offset.</p>
+<p>For example:</p>
+<pre><pre class="playground"><code class="language-rust no_run">
+<span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>DebugDepthYOffsets(
+    HashMap::from([
+        (0, 0.0),
+        (1, 16.0),
+        (2, 32.0),
+    ])
+)
+<span class="boring">}
+</span></code></pre></pre>
+<h1 id="stats"><a class="header" href="#stats">Stats</a></h1>
+<p>Enabling the <code>stats</code> feature on the crate will allow the <code>NorthstarPlugin</code> pathfinding systems to calculate the average time spent on pathfinding and collision calls.</p>
+<p>It will also log debug level stats for <code>Grid::build()</code> times. Useful making sure your grid rebuilds are staying within your frame budget.</p>
+<pre><code class="language-toml">[dependencies]
+bevy_northstar = { version = &quot;0.2.0&quot;, features = [&quot;stats&quot;]}
+</code></pre>
+<p>You can access the statistics from the <code>Stats</code> <code>Resource</code>.</p>
+<pre><pre class="playground"><code class="language-rust no_run">
+<span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>fn print_stats(stats: Res&lt;Stats&gt;) {
+    debug!(&quot;Collision Stats: {:?}&quot;, stats.collision);
+    debug!(&quot;Pathfinding Stats: {:?}&quot;, stats.pathfinding);
+}
+<span class="boring">}
+</span></code></pre></pre>
+<p>To get the <code>Grid::build()</code> timing stats dumped to your log you'll need to enable debug level logging for the crate.</p>
+<pre><code class="language-bash no-run">RUST_LOG=bevy_northstar=debug,bevy=info cargo run
+</code></pre>
+<p>Or alternatively configure it in code when setting up your Bevy logging.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                                                    <a rel="prev" href="navigation_masks.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+                        
+                                                    <a rel="next" href="migrations/001_v0.3.0.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+                        
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                                    <a rel="prev" href="navigation_masks.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+                
+                                    <a rel="next" href="migrations/001_v0.3.0.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+                            </nav>
+
+        </div>
+
+        
+        
+        
+                <script type="text/javascript">
+            window.playground_copyable = true;
+        </script>
+        
+        
+                <script src="elasticlunr.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="mark.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="searcher.js" type="text/javascript" charset="utf-8"></script>
+        
+        <script src="clipboard.min.js" type="text/javascript" charset="utf-8"></script>
+        <script src="highlight.js" type="text/javascript" charset="utf-8"></script>
+        <script src="book.js" type="text/javascript" charset="utf-8"></script>
+
+        <!-- Custom JS scripts -->
+        
+        
+    </body>
+</html>
