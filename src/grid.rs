@@ -662,12 +662,22 @@ impl<N: Neighborhood + Default> Grid<N> {
         // Check which edges (if any) this position touches
         let touched_dirs: Vec<Dir> = chunk.touching_edges(pos).collect();
 
+        // A cell can only reach another chunk if one of the
+        // edges it touches has a chunk on the far side.
+        let touches_neighbor_chunk = touched_dirs.iter().any(|dir| {
+            let offset = dir.offset();
+            self.chunk_in_bounds(
+                chunk_x as isize + offset.x as isize,
+                chunk_y as isize + offset.y as isize,
+                chunk_z as isize + offset.z as isize,
+            )
+        });
+
         // If diagonal or ordinal connectivity is enabled, we always dirty all directions
         let mark_all_dirs =
             self.chunk_settings.diagonal_connections || self.neighborhood.is_ordinal();
 
-        let dirs_to_dirty: Vec<Dir> = if touched_dirs.is_empty() && !mark_all_dirs {
-            // Only dirty the local chunk (no neighbor edge concerns)
+        let dirs_to_dirty: Vec<Dir> = if !touches_neighbor_chunk {
             self.dirty_chunks.insert((chunk_x, chunk_y, chunk_z));
             return;
         } else if mark_all_dirs {
@@ -2384,6 +2394,85 @@ mod tests {
         assert!(
             neighbor.is_edge_dirty(Dir::West),
             "Neighbor chunk (1, 0, 0) should have WEST edge dirty"
+        );
+    }
+
+    #[test]
+    fn test_mark_dirty_for_pos_keeps_ordinal_interior_writes_local() {
+        // 12x12 grid, 4x4 chunks => 3x3 chunks, so chunk (1,1,0) is surrounded on all sides.
+        let grid_settings = GridSettingsBuilder::new_2d(12, 12).chunk_size(4).build();
+        let mut grid: Grid<OrdinalNeighborhood> = Grid::new(&grid_settings);
+        grid.build();
+
+        // (5,5,0) is interior to chunk (1,1,0): it touches no lateral chunk boundary.
+        grid.mark_dirty_for_pos(UVec3::new(5, 5, 0));
+
+        assert_eq!(
+            grid.dirty_chunks.len(),
+            1,
+            "an interior write under ordinal connectivity must dirty only its own chunk, got {:?}",
+            grid.dirty_chunks
+        );
+        assert!(
+            grid.dirty_chunks.contains(&(1, 1, 0)),
+            "the containing chunk must be dirty"
+        );
+
+        // A boundary write still has to reach across, including the diagonals ordinal
+        // connectivity can traverse.
+        grid.dirty_chunks.clear();
+        grid.mark_dirty_for_pos(UVec3::new(7, 7, 0));
+
+        for neighbor in [(2, 1, 0), (1, 2, 0), (2, 2, 0)] {
+            assert!(
+                grid.dirty_chunks.contains(&neighbor),
+                "a corner write must dirty neighbor {neighbor:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_interior_write_rebuild_matches_full_build() {
+        // An incremental rebuild after an interior write must agree with a grid that was built
+        // from scratch with the same layout.
+        let wall: Vec<UVec3> = (1..11).map(|y| UVec3::new(5, y, 0)).collect();
+
+        let build_grid = |walls: &[UVec3]| {
+            let grid_settings = GridSettingsBuilder::new_2d(12, 12).chunk_size(4).build();
+            let mut grid: Grid<OrdinalNeighborhood> = Grid::new(&grid_settings);
+            for pos in walls {
+                grid.set_nav(*pos, Nav::Impassable);
+            }
+            grid.build();
+            grid
+        };
+
+        let mut incremental = build_grid(&[]);
+        for pos in &wall {
+            incremental.set_nav(*pos, Nav::Impassable);
+        }
+        incremental.build();
+
+        let from_scratch = build_grid(&wall);
+
+        let start = UVec3::new(1, 6, 0);
+        let goal = UVec3::new(10, 6, 0);
+
+        let incremental_path = incremental
+            .pathfind(&mut PathfindArgs::new(start, goal))
+            .expect("the wall leaves gaps at both ends");
+        let scratch_path = from_scratch
+            .pathfind(&mut PathfindArgs::new(start, goal))
+            .expect("the wall leaves gaps at both ends");
+
+        assert_eq!(
+            incremental_path.cost(),
+            scratch_path.cost(),
+            "an incrementally rebuilt grid must cost the same as a freshly built one"
+        );
+        assert!(
+            !incremental_path.path().iter().any(|pos| wall.contains(pos)),
+            "the rebuilt path must not cross the new wall"
         );
     }
 
