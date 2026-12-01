@@ -386,6 +386,13 @@ pub(crate) fn pathfind<N: Neighborhood>(
     Some(node_path)
 }
 
+fn traces_need_step_checks<N: Neighborhood>(neighborhood: &N, grid: &ArrayView3<NavCell>) -> bool {
+    let has_levels = grid.shape()[2] > 1;
+    let steps_between_levels = neighborhood.directions().iter().any(|&(_, _, dz)| dz != 0);
+
+    !neighborhood.filters().is_empty() || has_levels && !steps_between_levels
+}
+
 /// Extract waypoints from a path by checking for line of sight between nodes.
 /// Only accepts shortcuts if they have lower or equal cost to the original path segment.
 pub(crate) fn extract_waypoints<N: Neighborhood>(
@@ -398,7 +405,7 @@ pub(crate) fn extract_waypoints<N: Neighborhood>(
         return path.clone();
     }
 
-    let filtered = !neighborhood.filters().is_empty();
+    let filtered = traces_need_step_checks(neighborhood, grid);
     let mut waypoints_path = Vec::with_capacity(path.len());
     let mut total_cost = 0;
     let mut i = 0;
@@ -498,7 +505,7 @@ pub(crate) fn optimize_path<N: Neighborhood>(
         return path.clone();
     }
 
-    let filtered = !neighborhood.filters().is_empty();
+    let filtered = traces_need_step_checks(neighborhood, grid);
     let mut refined_path = Vec::with_capacity(path.len());
     let mut i = 0;
 

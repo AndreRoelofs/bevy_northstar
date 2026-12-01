@@ -78,12 +78,17 @@ impl NavCell {
 
     /// Returns an iterator over the neighboring positions that are passable.
     pub fn neighbor_iter(&self, pos: UVec3) -> impl Iterator<Item = UVec3> + '_ {
+        let special = self.special_neighbors.iter().copied();
+        self.step_neighbor_iter(pos).chain(special)
+    }
+
+    pub(crate) fn step_neighbor_iter(&self, pos: UVec3) -> impl Iterator<Item = UVec3> + use<> {
         let origin = pos.as_ivec3();
 
         // Mask to only consider valid offset bits
         let mut bits = self.neighbor_bits & ((1u32 << ORDINAL_3D_OFFSETS.len()) - 1);
 
-        let standard = std::iter::from_fn(move || {
+        std::iter::from_fn(move || {
             if bits == 0 {
                 return None;
             }
@@ -92,10 +97,7 @@ impl NavCell {
             bits &= bits - 1; // Clear the lowest set bit
 
             Some((origin + ORDINAL_3D_OFFSETS[i]).as_uvec3())
-        });
-
-        let special = self.special_neighbors.iter().copied();
-        standard.chain(special)
+        })
     }
 }
 

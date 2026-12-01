@@ -630,6 +630,20 @@ impl<N: Neighborhood + Default> Grid<N> {
             && chunk_z < z_chunks as isize
     }
 
+    fn steps_cross(&self, boundary: Dir) -> bool {
+        let toward = boundary.offset();
+        let along = |step: IVec3| {
+            (toward.x == 0 || toward.x == step.x)
+                && (toward.y == 0 || toward.y == step.y)
+                && (toward.z == 0 || toward.z == step.z)
+        };
+
+        self.neighborhood.directions().iter().any(|&(dx, dy, dz)| {
+            let step = IVec3::new(dx, dy, dz);
+            along(step) || along(-step)
+        })
+    }
+
     pub(crate) fn needs_build(&self) -> bool {
         if self.dirty {
             log::error!("Grid is dirty! You must call `build()` after modifying the grid.");
@@ -660,7 +674,10 @@ impl<N: Neighborhood + Default> Grid<N> {
         };
 
         // Check which edges (if any) this position touches
-        let touched_dirs: Vec<Dir> = chunk.touching_edges(pos).collect();
+        let touched_dirs: Vec<Dir> = chunk
+            .touching_edges(pos)
+            .filter(|&dir| self.steps_cross(dir))
+            .collect();
 
         // A cell can only reach another chunk if one of the
         // edges it touches has a chunk on the far side.
@@ -681,7 +698,7 @@ impl<N: Neighborhood + Default> Grid<N> {
             self.dirty_chunks.insert((chunk_x, chunk_y, chunk_z));
             return;
         } else if mark_all_dirs {
-            Dir::all().collect()
+            Dir::all().filter(|&dir| self.steps_cross(dir)).collect()
         } else {
             touched_dirs
         };
@@ -869,7 +886,7 @@ impl<N: Neighborhood + Default> Grid<N> {
 
         // Cardinal Chunk Faces
         for dir in Dir::cardinal_faces() {
-            if !chunk.is_edge_dirty(dir) {
+            if !chunk.is_edge_dirty(dir) || !self.steps_cross(dir) {
                 continue;
             }
 
@@ -902,7 +919,7 @@ impl<N: Neighborhood + Default> Grid<N> {
         // Cardinal Chunk Edges
         if self.depth() > 1 {
             for dir in Dir::cardinal_edges() {
-                if !chunk.is_edge_dirty(dir) {
+                if !chunk.is_edge_dirty(dir) || !self.steps_cross(dir) {
                     continue;
                 }
 
@@ -937,7 +954,7 @@ impl<N: Neighborhood + Default> Grid<N> {
         if self.chunk_settings.diagonal_connections {
             // Iterate over chunk dir corners
             for dir in Dir::ordinal() {
-                if !chunk.is_edge_dirty(dir) {
+                if !chunk.is_edge_dirty(dir) || !self.steps_cross(dir) {
                     continue;
                 }
 
@@ -1221,7 +1238,9 @@ impl<N: Neighborhood + Default> Grid<N> {
 
                         // Create a Node for the portal and insert it into the graph.
                         self.graph.add_node(node);
-                        self.graph.add_node(target_node);
+                        if self.graph.node_at(target).is_none() {
+                            self.graph.add_node(target_node);
+                        }
                     }
                 }
             }
@@ -1366,37 +1385,8 @@ impl<N: Neighborhood + Default> Grid<N> {
                 }
             }
 
-            // Check all the adjacent positions of the node, taking into account cardinal/ordinal settings
-            let use_all_dirs =
-                self.chunk_settings.diagonal_connections || self.neighborhood.is_ordinal();
-
-            let directions: Box<dyn Iterator<Item = Dir>> = if use_all_dirs {
-                Box::new(Dir::all())
-            } else {
-                Box::new(Dir::cardinal())
-            };
-
-            for dir in directions {
-                let dir_vec = dir.offset();
-
-                let nx = node.pos.x as i32 + dir_vec.x;
-                let ny = node.pos.y as i32 + dir_vec.y;
-                let nz = node.pos.z as i32 + dir_vec.z;
-
-                if nx < 0 || ny < 0 || nz < 0 {
-                    continue;
-                }
-
-                let neighbor_pos = UVec3::new(nx as u32, ny as u32, nz as u32);
-
-                if !self.in_bounds(neighbor_pos) {
-                    continue;
-                }
-
-                if let Some(neighbor) = self
-                    .graph
-                    .node_at(UVec3::new(nx as u32, ny as u32, nz as u32))
-                {
+            for neighbor_pos in self.navcell(node.pos).step_neighbor_iter(node.pos) {
+                if let Some(neighbor) = self.graph.node_at(neighbor_pos) {
                     // Check if neighbor is in a different chunk
                     if node.chunk_index != neighbor.chunk_index {
                         let cost = self.navcell(neighbor.pos).cost;
@@ -1826,7 +1816,7 @@ mod tests {
         nav::{Nav, Portal},
         neighbor::OrdinalNeighborhood3d,
         pathfind::PathfindArgs,
-        prelude::{CardinalNeighborhood, OrdinalNeighborhood},
+        prelude::{CardinalNeighborhood, OrdinalNeighborhood, PathfindMode},
     };
 
     const GRID_SETTINGS: GridSettings = GridSettings(GridInternalSettings {
@@ -2473,6 +2463,188 @@ mod tests {
         assert!(
             !incremental_path.path().iter().any(|pos| wall.contains(pos)),
             "the rebuilt path must not cross the new wall"
+        );
+    }
+
+    // A grid of flat levels: a 2D neighborhood on a grid with depth, with one layer of chunks
+    // for each level.
+    fn level_grid(levels: u32) -> Grid<OrdinalNeighborhood> {
+        let grid_settings = GridSettingsBuilder::new_3d(12, 12, levels)
+            .chunk_size(4)
+            .chunk_depth(1)
+            .build();
+        Grid::new(&grid_settings)
+    }
+
+    // The steps of a path from `start` that change the level.
+    fn level_changes(start: UVec3, steps: &[UVec3]) -> Vec<(UVec3, UVec3)> {
+        let mut cells = vec![start];
+        cells.extend_from_slice(steps);
+        cells
+            .windows(2)
+            .filter(|step| step[0].z != step[1].z)
+            .map(|step| (step[0], step[1]))
+            .collect()
+    }
+
+    #[test]
+    fn test_levels_are_not_connected_without_a_portal() {
+        // A 2D neighborhood has no vertical step, so only a portal connects two levels.
+        let mut grid = level_grid(2);
+        grid.build();
+
+        let start = UVec3::new(1, 1, 0);
+
+        // The goals are in the chunk above the start, in a chunk beside that one and in the
+        // far corner.
+        for goal in [
+            UVec3::new(2, 2, 1),
+            UVec3::new(6, 1, 1),
+            UVec3::new(10, 10, 1),
+        ] {
+            assert!(
+                !grid.is_path_viable(start, goal),
+                "{goal} must not be reachable from {start} through the floor"
+            );
+
+            for mode in [PathfindMode::Refined, PathfindMode::Coarse] {
+                let path = grid.pathfind(&mut PathfindArgs::new(start, goal).mode(mode));
+                assert!(
+                    path.is_none(),
+                    "{mode:?} must not find a path through the floor to {goal}, got {path:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_path_between_levels_uses_the_portal() {
+        let mut grid = level_grid(2);
+        let top = UVec3::new(5, 5, 1);
+        let bottom = UVec3::new(5, 5, 0);
+        grid.set_nav(top, Nav::Portal(Portal::to(bottom, 1, false)));
+        grid.build();
+
+        let high = UVec3::new(1, 1, 1);
+        let low = UVec3::new(10, 10, 0);
+
+        for mode in [PathfindMode::Refined, PathfindMode::Coarse] {
+            let down = grid
+                .pathfind(&mut PathfindArgs::new(high, low).mode(mode))
+                .expect("the portal leads down");
+            assert_eq!(
+                level_changes(high, down.path()),
+                vec![(top, bottom)],
+                "{mode:?} must change level only at the portal on the way down"
+            );
+
+            let up = grid
+                .pathfind(&mut PathfindArgs::new(low, high).mode(mode))
+                .expect("the portal leads up");
+            assert_eq!(
+                level_changes(low, up.path()),
+                vec![(bottom, top)],
+                "{mode:?} must change level only at the portal on the way up"
+            );
+        }
+    }
+
+    #[test]
+    fn test_portal_stays_connected_after_rebuilding_one_end() {
+        // A write beside one end of a portal rebuilds only the chunk of that end. The node at
+        // the other end must keep its connections to its own chunk.
+        let top = UVec3::new(5, 5, 1);
+        let bottom = UVec3::new(5, 5, 0);
+        let high = UVec3::new(1, 1, 1);
+        let low = UVec3::new(10, 10, 0);
+
+        // (6,6) is interior to the chunk that holds the portal, on each level.
+        for written in [UVec3::new(6, 6, 1), UVec3::new(6, 6, 0)] {
+            let mut grid = level_grid(2);
+            grid.set_nav(top, Nav::Portal(Portal::to(bottom, 1, false)));
+            grid.build();
+
+            grid.set_nav(written, Nav::Impassable);
+            grid.build();
+
+            for mode in [PathfindMode::Refined, PathfindMode::Coarse] {
+                let down = grid.pathfind(&mut PathfindArgs::new(high, low).mode(mode));
+                assert!(
+                    down.is_some(),
+                    "{mode:?} must still find the way down after a write at {written}"
+                );
+
+                let up = grid.pathfind(&mut PathfindArgs::new(low, high).mode(mode));
+                assert!(
+                    up.is_some(),
+                    "{mode:?} must still find the way up after a write at {written}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_level_grid_builds_no_vertical_nodes() {
+        // No step of a 2D neighborhood crosses the boundary between two levels, so a grid of
+        // levels has the nodes of its levels and no others.
+        let mut levels = level_grid(2);
+        levels.build();
+
+        let grid_settings = GridSettingsBuilder::new_2d(12, 12).chunk_size(4).build();
+        let mut flat: Grid<OrdinalNeighborhood> = Grid::new(&grid_settings);
+        flat.build();
+
+        for node in levels.graph.nodes() {
+            assert!(
+                node.dir.is_none_or(|dir| !dir.is_vertical()),
+                "the node at {} must not face {:?}",
+                node.pos,
+                node.dir
+            );
+        }
+        assert_eq!(
+            levels.graph.node_count(),
+            2 * flat.graph.node_count(),
+            "two open levels must have the nodes of two flat grids"
+        );
+    }
+
+    #[test]
+    fn test_mark_dirty_for_pos_keeps_writes_on_their_level() {
+        // 12x12x3 grid, 4x4x1 chunks => 3x3x3 chunks, so chunk (1,1,1) has a chunk on every
+        // side, above and below.
+        let mut grid = level_grid(3);
+        grid.build();
+
+        // (5,5,1) touches no lateral chunk boundary. It touches the levels above and below,
+        // but no step of a 2D neighborhood reaches them.
+        grid.mark_dirty_for_pos(UVec3::new(5, 5, 1));
+
+        assert_eq!(
+            grid.dirty_chunks.len(),
+            1,
+            "an interior write on a level must dirty only its own chunk, got {:?}",
+            grid.dirty_chunks
+        );
+        assert!(
+            grid.dirty_chunks.contains(&(1, 1, 1)),
+            "the containing chunk must be dirty"
+        );
+
+        // A corner write reaches the chunks beside it, on its own level only.
+        grid.dirty_chunks.clear();
+        grid.mark_dirty_for_pos(UVec3::new(7, 7, 1));
+
+        for neighbor in [(2, 1, 1), (1, 2, 1), (2, 2, 1)] {
+            assert!(
+                grid.dirty_chunks.contains(&neighbor),
+                "a corner write must dirty neighbor {neighbor:?}"
+            );
+        }
+        assert!(
+            grid.dirty_chunks.iter().all(|&(_, _, z)| z == 1),
+            "a write must not dirty chunks on other levels, got {:?}",
+            grid.dirty_chunks
         );
     }
 
